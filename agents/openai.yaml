@@ -1,0 +1,13 @@
+interface:
+  display_name: 验证科研开题
+  short_description: 从真实故障出发，查新、小样本验证并独立复现，判断是否进入论文写作
+  default_prompt: 使用 $validate-research-directions 验证这个开题，找出最接近的工作，用独立数据做实测，证据不足时调整或换题。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true
