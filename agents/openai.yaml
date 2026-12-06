@@ -1,7 +1,7 @@
 interface:
   display_name: 验证科研开题
-  short_description: 按公开标准和证据评估研究选题、方案、结果及投稿准备
-  default_prompt: 使用 $validate-research-directions 按当前阶段评估项目。逐维度给出标准、证据、判定和下一动作。
+  short_description: 用 14 个必过维度验收科研开题，判断通过、补证或转向
+  default_prompt: 使用 $validate-research-directions 预审并验收当前科研方向。逐项核对现有证据，先判断缺项是否值得修，再决定通过、补证或转向。
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

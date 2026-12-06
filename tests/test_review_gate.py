@@ -10,87 +10,115 @@ from scripts.review_gate import DIMENSIONS, review
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def example(stage="screen"):
+def example(stage="protocol"):
     record = json.loads((ROOT / "tests/screen-example.json").read_text())
     record["stage"] = stage
+    record["protocol"] = {field: "Fixture protocol value" for field in (
+        "question", "audience", "budget", "anchor", "endpoint", "comparator",
+        "unit", "threshold", "exclusions", "stop_rule")}
+    record["dimensions"]["D12"]["evidence"].append(
+        {"kind": "artifact", "anchor": record["protocol"]["anchor"], "finding": "Inspected fixture protocol"})
     return record
 
 
-def reviewed(stage="evidence"):
-    record = example(stage)
-    record["venue"] = "Fixture Venue"
-    record["dimensions"] = {
-        key: {"required": True, "status": "pass", "criterion": "Fixture threshold",
-              "evidence": [{"kind": "observation", "anchor": "Fixture results", "finding": "Observed value"}]}
-        for key in DIMENSIONS
-    }
-    return record
+def repair(feasible=True):
+    if not feasible:
+        return {"feasible": False, "reason": "The identified dependency is outside the budget",
+                "next_action": "Pre-screen the smaller candidate using the same input"}
+    return {"feasible": True, "reason": "A small comparison can answer the decision question",
+            "cost": "One local run", "success_check": "Match the logged total", "stop_rule": "At one hour",
+            "next_action": "Execute the comparison on the existing input fixture"}
 
 
 class ReviewGateTests(unittest.TestCase):
-    def test_example_passes_screen(self):
-        self.assertEqual(review(example())["required_count"], 4)
-        self.assertEqual(review(example())["decision"], "proceed")
+    def test_screen_pass_is_distinct_from_approval(self):
+        self.assertEqual(review(example("screen"))["decision"], "pre_screened")
+        self.assertEqual(review(example())["decision"], "approve")
 
-    def test_cannot_skip_later_mandatory_dimensions(self):
-        with self.assertRaisesRegex(ValueError, "D04: compulsory"):
-            review(example("protocol"))
-
-    def test_missing_main_evidence_blocks_even_with_13_other_passes(self):
-        record = reviewed()
-        record["dimensions"]["D09"].update(status="insufficient", evidence=[], next_action="Obtain outcome data")
-        result = review(record)
-        self.assertEqual(result["decision"], "gather_evidence")
-        self.assertEqual([item["dimension"] for item in result["blockers"]], ["D09"])
-
-    def test_observed_failure_requires_revision_with_all_other_passes(self):
-        record = reviewed()
-        record["dimensions"]["D09"].update(status="fail", next_action="Remove unsupported speed claim")
-        self.assertEqual(review(record)["decision"], "revise_or_pivot")
-
-    def test_plan_cannot_pass_evidence(self):
-        record = reviewed()
-        record["dimensions"]["D09"]["evidence"][0]["kind"] = "plan"
-        with self.assertRaisesRegex(ValueError, "plan alone"):
+    def test_complete_prescreen_required(self):
+        record = example("screen")
+        del record["dimensions"]["D14"]
+        with self.assertRaisesRegex(ValueError, "every dimension"):
             review(record)
 
-    def test_citation_alone_not_main_result(self):
-        record = reviewed()
-        record["dimensions"]["D09"]["evidence"][0]["kind"] = "primary_source"
-        with self.assertRaisesRegex(ValueError, "substantive results"):
-            review(record)
-
-    def test_theory_can_pass_with_proof_and_requires_proof_audit(self):
-        record = reviewed()
-        record["claim_types"] = ["theoretical"]
-        for key in ("D08", "D09"):
-            record["dimensions"][key]["evidence"][0]["kind"] = "proof"
-        self.assertEqual(review(record)["decision"], "proceed")
-        record["dimensions"]["D08"]["required"] = False
-        with self.assertRaisesRegex(ValueError, "D08: compulsory"):
-            review(record)
-
-    def test_stage_requires_venue_for_submission(self):
-        record = reviewed("submission")
-        record.pop("venue")
-        with self.assertRaisesRegex(ValueError, "named venue"):
-            review(record)
-
-    def test_nonapplicability_needs_a_reason(self):
+    def test_no_opt_out(self):
         record = example()
-        record["dimensions"]["D08"]["status"] = "not_applicable"
-        with self.assertRaisesRegex(ValueError, "needs a reason"):
+        record["dimensions"]["D08"]["required"] = False
+        with self.assertRaisesRegex(ValueError, "every dimension is mandatory"):
             review(record)
-        record["dimensions"]["D08"]["reason"] = "Mechanistic claim is outside this screen"
-        self.assertEqual(review(record)["decision"], "proceed")
 
-    def test_cli_proceed_block_and_invalid(self):
-        good = example()
+    def test_only_plans_cannot_pass(self):
+        for stage in ("screen", "protocol"):
+            record = example(stage)
+            for row in record["dimensions"].values():
+                for item in row["evidence"]:
+                    item["kind"] = "plan"
+            with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "beyond a plan"):
+                review(record)
+
+    def test_feasibility_requires_checked_material(self):
+        for dimension in ("D06", "D11", "D12"):
+            record = example()
+            for item in record["dimensions"][dimension]["evidence"]:
+                item["kind"] = "analysis"
+            with self.subTest(dimension=dimension), self.assertRaisesRegex(ValueError, f"{dimension}: pass requires"):
+                review(record)
+
+    def test_partial_pass_blocks_and_returns_bounded_repair(self):
+        record = example()
+        record["dimensions"]["D09"].update(status="partial", repair=repair())
+        result = review(record)
+        self.assertEqual((result["decision"], result["passed_count"]), ("repair", 13))
+        self.assertEqual(result["blockers"][0]["repair"]["stop_rule"], "At one hour")
+
+    def test_failure_with_feasible_repair_stays_in_repair(self):
+        record = example()
+        record["dimensions"]["D09"].update(status="fail", repair=repair())
+        self.assertEqual(review(record)["decision"], "repair")
+
+    def test_unfixable_blocker_pivots_but_retains_all_blockers(self):
+        record = example()
+        record["dimensions"]["D09"].update(status="fail", repair=repair(False))
+        record["dimensions"]["D11"].update(status="partial", repair=repair())
+        result = review(record)
+        self.assertEqual(result["decision"], "pivot")
+        self.assertEqual([x["dimension"] for x in result["blockers"]], ["D09", "D11"])
+        self.assertTrue(result["blockers"][0]["repair"]["next_action"])
+
+    def test_all_missing_evidence_still_routes_to_a_next_action(self):
+        record = example()
+        for key in DIMENSIONS:
+            record["dimensions"][key].update(status="insufficient", evidence=[], repair=repair())
+        result = review(record)
+        self.assertEqual((result["decision"], result["passed_count"]), ("repair", 0))
+        self.assertEqual(len(result["blockers"]), 14)
+
+    def test_feasible_repair_requires_stop_rule(self):
+        record = example()
+        item = repair()
+        del item["stop_rule"]
+        record["dimensions"]["D11"].update(status="insufficient", repair=item)
+        with self.assertRaisesRegex(ValueError, "repair.stop_rule"):
+            review(record)
+
+    def test_formal_pass_requires_frozen_protocol(self):
+        record = example()
+        del record["protocol"]["threshold"]
+        with self.assertRaisesRegex(ValueError, "protocol.threshold"):
+            review(record)
+
+    def test_formal_pass_links_frozen_protocol(self):
+        record = example()
+        record["protocol"]["anchor"] = "Different protocol"
+        with self.assertRaisesRegex(ValueError, "inspected frozen protocol"):
+            review(record)
+
+    def test_cli_approve_blocked_invalid(self):
         blocked = example()
-        blocked["dimensions"]["D02"].update(status="insufficient", next_action="Check nearby paper")
+        blocked["dimensions"]["D02"].update(status="insufficient", evidence=[], repair=repair())
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "review.json"
-            for record, expected_exit in [(good, 0), (blocked, 1), ({}, 2)]:
+            for record, expected_exit in [(example(), 0), (blocked, 1), ({}, 2)]:
                 path.write_text(json.dumps(record))
                 result = subprocess.run([sys.executable, str(ROOT / "scripts/review_gate.py"), str(path)],
                                         capture_output=True, text=True)

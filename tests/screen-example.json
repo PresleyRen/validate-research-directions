@@ -1,119 +1,165 @@
 {
-  "project": "合成科研筛选示例",
+  "project": "合成示例：固定输入的专家路由恢复",
   "claim": "可以从条件记录恢复给定范围内的专家路由",
-  "scope": "教学用合成材料，仅测试内部规则",
+  "scope": "教学用合成记录，仅用于测试开题规则",
   "stage": "screen",
   "claim_types": [
     "systems"
   ],
   "dimensions": {
     "D01": {
-      "required": true,
       "status": "pass",
-      "criterion": "原始运行有可定位的回放成本",
+      "criterion": "能确认实际问题",
       "evidence": [
         {
           "kind": "observation",
-          "anchor": "合成范例说明（教程构造）",
-          "finding": "合成先导中网络回放引入可见等待"
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "先导中两个后端有路由集合偏差"
         }
       ]
     },
     "D02": {
-      "required": true,
       "status": "pass",
-      "criterion": "近邻的记录方式和拟检验命题可区分",
+      "criterion": "能定位近邻的输入输出",
       "evidence": [
         {
-          "kind": "observation",
-          "anchor": "合成范例说明（教程构造）",
-          "finding": "合成近邻对照中现有方法传完整记录，候选检验条件重建"
+          "kind": "primary_source",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "近邻方法交换完整索引"
         }
       ]
     },
     "D03": {
-      "required": true,
       "status": "pass",
-      "criterion": "给定输入范围内可以检查恢复失败",
+      "criterion": "主要评价有独立可见的真值",
       "evidence": [
         {
-          "kind": "observation",
-          "anchor": "合成范例说明（教程构造）",
-          "finding": "可用独立源端路由和接收端输出逐项比对"
+          "kind": "analysis",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "源路由集合可逐项比对"
         }
       ]
     },
     "D04": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "设计可隔离实现的贡献",
+      "evidence": [
+        {
+          "kind": "analysis",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "同一模型和输入的协议对照，单独测全量开销"
+        }
+      ]
     },
     "D05": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "压缩基线可复跑",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "提供普通压缩基线脚本和已复核成本范围"
+        }
+      ]
     },
     "D06": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "数据已获取且输入定义明确",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "有已下载的版本清单和抽样核对"
+        }
+      ]
     },
     "D07": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "可解释独立单位和精度",
+      "evidence": [
+        {
+          "kind": "analysis",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "按输入单位计算区间并标注重复运行"
+        }
+      ]
     },
     "D08": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "假设可验证",
+      "evidence": [
+        {
+          "kind": "proof",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "已检查扰动域内一般边界，域外有反例"
+        }
+      ]
     },
     "D09": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "确认实际有用的传输收益",
+      "evidence": [
+        {
+          "kind": "analysis",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "根据场景成本检查最小有用字节节省"
+        }
+      ]
     },
     "D10": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "清楚模型和算术覆盖范围",
+      "evidence": [
+        {
+          "kind": "analysis",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "范围限于已测的权重及回放条件"
+        }
+      ]
     },
     "D11": {
-      "required": true,
       "status": "pass",
-      "criterion": "本地现有权重、运行时和算力足够做先导",
+      "criterion": "先导在现有资源可跑",
       "evidence": [
         {
           "kind": "observation",
-          "anchor": "合成范例说明（教程构造）",
-          "finding": "示例先导已完成两端读入同一权重"
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "两端模型均实际启动并完成输出"
         }
       ]
     },
     "D12": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "有运行和复算证据入口",
+      "evidence": [
+        {
+          "kind": "artifact",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "保存版本和运行记录并复跑先导"
+        }
+      ]
     },
     "D13": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "输入使用权利已核对",
+      "evidence": [
+        {
+          "kind": "primary_source",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "上游允许在该假设场景下本地分析"
+        }
+      ]
     },
     "D14": {
-      "required": false,
-      "status": "insufficient",
-      "criterion": "有当前主张对应的阶段证据",
-      "next_action": "进入方案评估后按该维度取得所需材料"
+      "status": "pass",
+      "criterion": "目标读者有实际关切",
+      "evidence": [
+        {
+          "kind": "primary_source",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "目标方向的正式论文比较回放可复现性"
+        }
+      ]
     }
   }
 }

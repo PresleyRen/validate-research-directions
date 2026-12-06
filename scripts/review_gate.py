@@ -1,19 +1,25 @@
-"""Check a research decision record and compute its internal stage decision."""
+"""Validate an internal research proposal review and compute the disposition."""
 import argparse
 import json
 import sys
 from pathlib import Path
 
 DIMENSIONS = tuple(f"D{n:02d}" for n in range(1, 15))
-STAGES = {
-    "screen": ("D01", "D02", "D03", "D11"),
-    "protocol": ("D04", "D05", "D06", "D07", "D12", "D13"),
-    "evidence": ("D09", "D10"),
-    "submission": ("D14",),
-}
 TYPES = {"empirical", "systems", "theoretical", "mechanistic", "qualitative", "synthesis"}
-KINDS = {"primary_source", "observation", "proof", "artifact", "replication", "expert_review", "plan"}
-STATUSES = {"pass", "insufficient", "fail", "not_applicable"}
+KINDS = {"primary_source", "observation", "proof", "artifact", "replication", "expert_review", "analysis", "plan"}
+STATUSES = {"pass", "partial", "insufficient", "fail"}
+DIRECT = {"observation", "artifact", "replication", "proof"}
+PROTOCOL_FIELDS = ("question", "audience", "budget", "anchor", "endpoint", "comparator",
+                   "unit", "threshold", "exclusions", "stop_rule")
+EVIDENCE_REQUIREMENTS = {
+    "D01": {"primary_source", "observation", "replication", "proof"},
+    "D02": {"primary_source"},
+    "D06": DIRECT,
+    "D11": DIRECT,
+    "D12": DIRECT,
+    "D13": {"primary_source", "artifact"},
+    "D14": {"primary_source", "expert_review"},
+}
 
 
 def require(condition, message):
@@ -25,65 +31,77 @@ def has_text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
+def evidence_kinds(entries, dimension):
+    require(isinstance(entries, list), f"{dimension}: evidence must be an array")
+    kinds = set()
+    for item in entries:
+        require(isinstance(item, dict) and isinstance(item.get("kind"), str) and item["kind"] in KINDS
+                and has_text(item.get("anchor")) and has_text(item.get("finding")),
+                f"{dimension}: document evidence kind, anchor, and finding")
+        kinds.add(item["kind"])
+    return kinds - {"plan"}
+
+
+def evaluate_repair(entry, dimension):
+    repair = entry.get("repair")
+    require(isinstance(repair, dict), f"{dimension}: assess repair feasibility before proceeding")
+    require(type(repair.get("feasible")) is bool, f"{dimension}: set repair.feasible true or false")
+    fields = ["reason", "next_action"]
+    if repair["feasible"]:
+        fields.extend(("cost", "success_check", "stop_rule"))
+    for field in fields:
+        require(has_text(repair.get(field)), f"{dimension}: specify repair.{field}")
+    return repair
+
+
 def review(record):
-    """Use declared findings to evaluate stage completeness. Evidence is adjudicated upstream."""
+    """Evaluate the declared findings. Evidence itself is checked by the reviewer."""
     require(isinstance(record, dict), "Record must be an object")
     for name in ("project", "claim", "scope"):
         require(has_text(record.get(name)), f"Missing {name}")
     stage = record.get("stage")
-    require(isinstance(stage, str) and stage in STAGES, "Unknown stage")
-    if stage == "submission":
-        require(has_text(record.get("venue")), "Submission review requires a named venue")
+    require(stage in ("screen", "protocol"), "Use screen for pre-screening or protocol for formal proposal review")
     types = record.get("claim_types")
     require(isinstance(types, list) and types and all(isinstance(t, str) and t in TYPES for t in types),
             "Specify recognized claim_types")
     entries = record.get("dimensions")
-    require(isinstance(entries, dict) and set(entries) == set(DIMENSIONS), "Use all IDs D01 through D14")
-    mandatory = set()
-    for phase, checks in STAGES.items():
-        mandatory.update(checks)
-        if phase == stage:
-            break
-    if stage != "screen" and set(types) & {"theoretical", "mechanistic"}:
-        mandatory.add("D08")
+    require(isinstance(entries, dict) and set(entries) == set(DIMENSIONS), "Review every dimension D01 through D14")
+
+    if stage == "protocol":
+        protocol = record.get("protocol")
+        require(isinstance(protocol, dict), "Formal proposal review needs a frozen protocol record")
+        for field in PROTOCOL_FIELDS:
+            require(has_text(protocol.get(field)), f"Specify protocol.{field}")
 
     blockers = []
     for key in DIMENSIONS:
         entry = entries[key]
         require(isinstance(entry, dict), f"{key} must be an object")
-        status, required = entry.get("status"), entry.get("required")
-        require(isinstance(status, str) and status in STATUSES and type(required) is bool,
-                f"{key}: invalid status or required flag")
-        if key in mandatory:
-            require(required, f"{key}: compulsory at stage {stage}")
-        require(has_text(entry.get("criterion")), f"{key}: state the applicable standard and threshold")
-        if status == "not_applicable":
-            require(not required and has_text(entry.get("reason")), f"{key}: nonapplicability needs a reason")
-            continue
+        require("required" not in entry or entry["required"] is True, f"{key}: every dimension is mandatory")
+        status = entry.get("status")
+        require(isinstance(status, str) and status in STATUSES, f"{key}: invalid status")
+        require(has_text(entry.get("criterion")), f"{key}: specify the applicable approval criterion")
+        checked = evidence_kinds(entry.get("evidence", []), key)
+        if status in {"pass", "partial", "fail"}:
+            require(checked, f"{key}: {status} needs checked evidence beyond a plan")
+        if status == "pass" and key in EVIDENCE_REQUIREMENTS:
+            kinds = EVIDENCE_REQUIREMENTS[key]
+            require(checked.intersection(kinds), f"{key}: pass requires one of {', '.join(sorted(kinds))}")
+        if stage == "protocol" and key == "D12" and status == "pass":
+            require(any(item["kind"] == "artifact" and item["anchor"] == protocol["anchor"]
+                        for item in entry["evidence"]), "D12: include the inspected frozen protocol as an artifact")
+        if status != "pass":
+            repair = evaluate_repair(entry, key)
+            blockers.append({"dimension": key, "status": status, "repair": repair})
 
-        evidence = entry.get("evidence", [])
-        require(isinstance(evidence, list), f"{key}: evidence must be an array")
-        for item in evidence:
-            require(isinstance(item, dict) and isinstance(item.get("kind"), str) and item["kind"] in KINDS
-                    and has_text(item.get("anchor")) and has_text(item.get("finding")),
-                    f"{key}: use evidence kind, anchor, and finding")
-        if status in {"pass", "fail"}:
-            require(evidence, f"{key}: {status} requires located evidence")
-        if status == "pass" and stage in {"evidence", "submission"}:
-            require(any(item["kind"] != "plan" for item in evidence), f"{key}: a plan alone cannot pass {stage}")
-        if status == "pass" and key == "D09" and stage in {"evidence", "submission"}:
-            require(any(item["kind"] in {"observation", "proof", "replication"} for item in evidence),
-                    "D09: substantive results require an observation, proof, or replication")
-        if status in {"insufficient", "fail"}:
-            require(has_text(entry.get("next_action")), f"{key}: specify a next action")
-            if required:
-                blockers.append({"dimension": key, "status": status, "next_action": entry["next_action"]})
-
-    decision = "proceed"
-    if blockers:
-        decision = "revise_or_pivot" if any(row["status"] == "fail" for row in blockers) else "gather_evidence"
-    return {"stage": stage, "decision": decision, "required_count": sum(item["required"] for item in entries.values()),
-            "blockers": blockers}
+    if any(not item["repair"]["feasible"] for item in blockers):
+        decision = "pivot"
+    elif blockers:
+        decision = "repair"
+    else:
+        decision = "approve" if stage == "protocol" else "pre_screened"
+    return {"stage": stage, "decision": decision, "passed_count": len(DIMENSIONS) - len(blockers),
+            "required_count": len(DIMENSIONS), "blockers": blockers}
 
 
 def main():
@@ -96,7 +114,7 @@ def main():
         print(f"Invalid record: {error}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return int(result["decision"] != "proceed")
+    return int(bool(result["blockers"]))
 
 
 if __name__ == "__main__":
