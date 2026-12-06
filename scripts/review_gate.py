@@ -4,13 +4,14 @@ import json
 import sys
 from pathlib import Path
 
-DIMENSIONS = tuple(f"D{n:02d}" for n in range(1, 15))
+DIMENSIONS = tuple(f"D{n:02d}" for n in range(1, 16))
+CONDITIONS = ("C01", "C02", "C03", "C04", "C05")
 TYPES = {"empirical", "systems", "theoretical", "mechanistic", "qualitative", "synthesis"}
 KINDS = {"primary_source", "observation", "proof", "artifact", "replication", "expert_review", "analysis", "plan"}
 STATUSES = {"pass", "partial", "insufficient", "fail"}
 DIRECT = {"observation", "artifact", "replication", "proof"}
 PROTOCOL_FIELDS = ("question", "audience", "budget", "anchor", "endpoint", "comparator",
-                   "unit", "threshold", "exclusions", "stop_rule")
+                   "unit", "threshold", "exclusions", "stop_rule", "quality_gate")
 EVIDENCE_REQUIREMENTS = {
     "D01": {"primary_source", "observation", "replication", "proof"},
     "D02": {"primary_source"},
@@ -18,7 +19,11 @@ EVIDENCE_REQUIREMENTS = {
     "D11": DIRECT,
     "D12": DIRECT,
     "D13": {"primary_source", "artifact"},
-    "D14": {"primary_source", "expert_review"},
+    "D14": {"primary_source", "expert_review", "observation"},
+    "D15": DIRECT,
+    "C01": {"primary_source", "artifact"},
+    "C02": DIRECT,
+    "C04": {"primary_source", "artifact"},
 }
 
 
@@ -65,7 +70,10 @@ def review(record):
     require(isinstance(types, list) and types and all(isinstance(t, str) and t in TYPES for t in types),
             "Specify recognized claim_types")
     entries = record.get("dimensions")
-    require(isinstance(entries, dict) and set(entries) == set(DIMENSIONS), "Review every dimension D01 through D14")
+    require(isinstance(entries, dict) and set(entries) == set(DIMENSIONS), "Review every core dimension D01 through D15")
+    conditions = record.get("conditions")
+    require(isinstance(conditions, dict) and set(conditions) == set(CONDITIONS),
+            "Screen every conditional check C01 through C05")
 
     if stage == "protocol":
         protocol = record.get("protocol")
@@ -74,9 +82,19 @@ def review(record):
             require(has_text(protocol.get(field)), f"Specify protocol.{field}")
 
     blockers = []
-    for key in DIMENSIONS:
-        entry = entries[key]
+    required_count = len(DIMENSIONS)
+    for key, entry in {**entries, **conditions}.items():
         require(isinstance(entry, dict), f"{key} must be an object")
+        if key in CONDITIONS:
+            applies = entry.get("applicability")
+            require(applies in ("applicable", "not_applicable", "undetermined")
+                    and has_text(entry.get("reason")), f"{key}: document applicability and its reason")
+            if applies == "not_applicable":
+                require("status" not in entry, f"{key}: an inapplicable check should not have a decision status")
+                continue
+            if applies == "undetermined":
+                require(entry.get("status") == "insufficient", f"{key}: undetermined applicability blocks approval")
+            required_count += 1
         require("required" not in entry or entry["required"] is True, f"{key}: every dimension is mandatory")
         status = entry.get("status")
         require(isinstance(status, str) and status in STATUSES, f"{key}: invalid status")
@@ -100,8 +118,8 @@ def review(record):
         decision = "repair"
     else:
         decision = "approve" if stage == "protocol" else "pre_screened"
-    return {"stage": stage, "decision": decision, "passed_count": len(DIMENSIONS) - len(blockers),
-            "required_count": len(DIMENSIONS), "blockers": blockers}
+    return {"stage": stage, "decision": decision, "passed_count": required_count - len(blockers),
+            "required_count": required_count, "blockers": blockers}
 
 
 def main():

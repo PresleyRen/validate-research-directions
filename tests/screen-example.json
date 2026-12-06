@@ -160,6 +160,39 @@
           "finding": "目标方向的正式论文比较回放可复现性"
         }
       ]
+    },
+    "D15": {
+      "status": "pass",
+      "criterion": "质量门能发现注入的错误，不依赖主要结果",
+      "evidence": [
+        {
+          "kind": "observation",
+          "anchor": "合成案例教学材料（非实测）",
+          "finding": "输入一个不同专家集合时比对器正确报警"
+        }
+      ]
+    }
+  },
+  "conditions": {
+    "C01": {
+      "applicability": "not_applicable",
+      "reason": "合成输入，无受监管对象。"
+    },
+    "C02": {
+      "applicability": "not_applicable",
+      "reason": "合成数据无第三方限制。"
+    },
+    "C03": {
+      "applicability": "not_applicable",
+      "reason": "本地路由比对未进入实际发布或应用范围。"
+    },
+    "C04": {
+      "applicability": "not_applicable",
+      "reason": "合成练习无注册报告路径。"
+    },
+    "C05": {
+      "applicability": "not_applicable",
+      "reason": "本例不做文献定量合成。"
     }
   }
 }

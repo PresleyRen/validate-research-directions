@@ -15,7 +15,7 @@ def example(stage="protocol"):
     record["stage"] = stage
     record["protocol"] = {field: "Fixture protocol value" for field in (
         "question", "audience", "budget", "anchor", "endpoint", "comparator",
-        "unit", "threshold", "exclusions", "stop_rule")}
+        "unit", "threshold", "exclusions", "stop_rule", "quality_gate")}
     record["dimensions"]["D12"]["evidence"].append(
         {"kind": "artifact", "anchor": record["protocol"]["anchor"], "finding": "Inspected fixture protocol"})
     return record
@@ -38,7 +38,7 @@ class ReviewGateTests(unittest.TestCase):
     def test_complete_prescreen_required(self):
         record = example("screen")
         del record["dimensions"]["D14"]
-        with self.assertRaisesRegex(ValueError, "every dimension"):
+        with self.assertRaisesRegex(ValueError, "every core dimension"):
             review(record)
 
     def test_no_opt_out(self):
@@ -57,7 +57,7 @@ class ReviewGateTests(unittest.TestCase):
                 review(record)
 
     def test_feasibility_requires_checked_material(self):
-        for dimension in ("D06", "D11", "D12"):
+        for dimension in ("D06", "D11", "D12", "D15"):
             record = example()
             for item in record["dimensions"][dimension]["evidence"]:
                 item["kind"] = "analysis"
@@ -68,7 +68,7 @@ class ReviewGateTests(unittest.TestCase):
         record = example()
         record["dimensions"]["D09"].update(status="partial", repair=repair())
         result = review(record)
-        self.assertEqual((result["decision"], result["passed_count"]), ("repair", 13))
+        self.assertEqual((result["decision"], result["passed_count"]), ("repair", len(DIMENSIONS) - 1))
         self.assertEqual(result["blockers"][0]["repair"]["stop_rule"], "At one hour")
 
     def test_failure_with_feasible_repair_stays_in_repair(self):
@@ -91,7 +91,7 @@ class ReviewGateTests(unittest.TestCase):
             record["dimensions"][key].update(status="insufficient", evidence=[], repair=repair())
         result = review(record)
         self.assertEqual((result["decision"], result["passed_count"]), ("repair", 0))
-        self.assertEqual(len(result["blockers"]), 14)
+        self.assertEqual(len(result["blockers"]), len(DIMENSIONS))
 
     def test_feasible_repair_requires_stop_rule(self):
         record = example()
@@ -112,6 +112,61 @@ class ReviewGateTests(unittest.TestCase):
         record["protocol"]["anchor"] = "Different protocol"
         with self.assertRaisesRegex(ValueError, "inspected frozen protocol"):
             review(record)
+
+    def test_checked_reader_feedback_supports_positioning(self):
+        record = example()
+        record["dimensions"]["D14"]["evidence"] = [{
+            "kind": "observation", "anchor": "Reviewed reader interview notes",
+            "finding": "Audience identified a concrete use for the finding",
+        }]
+        self.assertEqual(review(record)["decision"], "approve")
+
+    def test_missing_quality_gate_blocks_protocol(self):
+        record = example()
+        del record["protocol"]["quality_gate"]
+        with self.assertRaisesRegex(ValueError, "protocol.quality_gate"):
+            review(record)
+
+    def test_condition_screening_cannot_be_skipped(self):
+        record = example()
+        del record["conditions"]["C04"]
+        with self.assertRaisesRegex(ValueError, "every conditional"):
+            review(record)
+
+    def test_known_nonapplicability_does_not_block(self):
+        result = review(example())
+        self.assertEqual((result["decision"], result["required_count"]), ("approve", len(DIMENSIONS)))
+
+    def test_nonapplicability_needs_a_reason(self):
+        record = example()
+        record["conditions"]["C01"]["reason"] = ""
+        with self.assertRaisesRegex(ValueError, "document applicability"):
+            review(record)
+
+    def test_triggered_condition_is_mandatory(self):
+        record = example()
+        record["conditions"]["C02"] = {
+            "applicability": "applicable", "reason": "Proprietary records",
+            "criterion": "Confirm permission and an audit path", "status": "insufficient",
+            "repair": repair(),
+        }
+        result = review(record)
+        self.assertEqual((result["decision"], result["required_count"]), ("repair", len(DIMENSIONS) + 1))
+        self.assertEqual(result["blockers"][0]["dimension"], "C02")
+        record["conditions"]["C02"].update(status="pass", evidence=[{
+            "kind": "artifact", "anchor": "Agreement and access-check receipt",
+            "finding": "Approved purpose and working access"}])
+        self.assertEqual(review(record)["decision"], "approve")
+
+    def test_unknown_applicability_cannot_pass(self):
+        record = example()
+        record["conditions"]["C03"] = {
+            "applicability": "undetermined", "reason": "Deployment context unknown",
+            "criterion": "Check risk to affected parties", "status": "pass"}
+        with self.assertRaisesRegex(ValueError, "undetermined applicability blocks"):
+            review(record)
+        record["conditions"]["C03"].update(status="insufficient", repair=repair())
+        self.assertEqual(review(record)["decision"], "repair")
 
     def test_cli_approve_blocked_invalid(self):
         blocked = example()
