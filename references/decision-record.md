@@ -14,3 +14,40 @@
 | 接手 | 复核运行入口、预期结果、现有局限和下一份可交付成果。 |
 
 遇到“有提升，原因不清”时，选一个能区分两种解释的干预。若结果解释依赖人工给出正确来源，再做一组只准系统使用当时真实可获得证据的测试。用留出集做过选择后，另找未参与选择的对象做确认。
+
+## 供不同项目使用的统一记录
+
+按**一条核心主张一份记录**填写。相同证据可引用相同来源。对每项先记录标准及阈值，然后填写证据和判断。先在对话中给简表，需要复用或批量处理时保存 JSON。判断状态如下。
+
+| 状态 | 依据 |
+|---|---|
+| `pass` | 已核证据达到当前阶段门槛。 |
+| `insufficient` | 证据缺失、信息不足或结果区间无法分辨，写明下一项可改变判断的检查。 |
+| `fail` | 现有证据低于门槛或否定前提，标记修复、收窄或转向。 |
+| `not_applicable` | 该项在当前主张和阶段适用范围外，解释原因。 |
+
+使用可复查的定位，例如原论文 URL 加表号、项目相对路径加行号、实验 ID 加逐例数据位置。重要表格保留原始分子、分母、效应、单位和不确定性。显式选择 `required`。脚本要求相应阶段的常规维度和理论/机制维度，其他适用项目可追加为必需。
+
+### JSON 接口
+
+顶层包含 `project`、`claim`、`scope`、`stage`、`claim_types`、`dimensions`。投稿准备另填 `venue`。类型可多选 `empirical`、`systems`、`theoretical`、`mechanistic`、`qualitative`、`synthesis`。维度为以 D01–D14 为键的对象。以下只展示 D09 的一项，完整的可执行例子在 [tests/screen-example.json](../tests/screen-example.json)。
+
+```json
+{
+  "required": true,
+  "criterion": "在预定 1 Mbit/s 条件下，相对同等优化的基线可支持至少 5 ms 的缩短",
+  "status": "fail",
+  "evidence": [
+    {"kind": "observation", "anchor": "heldout.csv, paired summary", "finding": "配对差为方案减基线。95% 区间为 −3 至 +4 ms，排除了至少 5 ms 提速"}
+  ],
+  "next_action": "保留原有结果，收窄或撤回此适用范围的提速主张"
+}
+```
+
+证据类型为 `primary_source`、`observation`、`proof`、`artifact`、`replication`、`expert_review` 或 `plan`。判断为不适用时填写 `reason`。结果和投稿阶段的通过行需要阶段相称的证据。D09 必须有观察、证明或复验。结构和判定入口如下。
+
+```sh
+python3 scripts/review_gate.py /path/to/decision.json
+```
+
+退出码 0 表示当前记录在内部阶段规则下可以推进，1 表示有必需阻断项，2 表示记录错误。脚本根据审查者填入的判定计算结果。出处、统计和事实仍需到原始材料复核。项目批量筛选时保留失败记录，相同约束下优先投入信息收益最高的验证。

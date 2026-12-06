@@ -1,7 +1,7 @@
 interface:
   display_name: 验证科研开题
-  short_description: 从真实故障出发，查新、小样本验证并独立复现，判断是否进入论文写作
-  default_prompt: 使用 $validate-research-directions 验证这个开题，找出最接近的工作，用独立数据做实测，证据不足时调整或换题。
+  short_description: 按公开标准和证据评估研究选题、方案、结果及投稿准备
+  default_prompt: 使用 $validate-research-directions 按当前阶段评估项目。逐维度给出标准、证据、判定和下一动作。
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

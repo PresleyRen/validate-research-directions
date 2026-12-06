@@ -1,0 +1,119 @@
+{
+  "project": "合成科研筛选示例",
+  "claim": "可以从条件记录恢复给定范围内的专家路由",
+  "scope": "教学用合成材料，仅测试内部规则",
+  "stage": "screen",
+  "claim_types": [
+    "systems"
+  ],
+  "dimensions": {
+    "D01": {
+      "required": true,
+      "status": "pass",
+      "criterion": "原始运行有可定位的回放成本",
+      "evidence": [
+        {
+          "kind": "observation",
+          "anchor": "合成范例说明（教程构造）",
+          "finding": "合成先导中网络回放引入可见等待"
+        }
+      ]
+    },
+    "D02": {
+      "required": true,
+      "status": "pass",
+      "criterion": "近邻的记录方式和拟检验命题可区分",
+      "evidence": [
+        {
+          "kind": "observation",
+          "anchor": "合成范例说明（教程构造）",
+          "finding": "合成近邻对照中现有方法传完整记录，候选检验条件重建"
+        }
+      ]
+    },
+    "D03": {
+      "required": true,
+      "status": "pass",
+      "criterion": "给定输入范围内可以检查恢复失败",
+      "evidence": [
+        {
+          "kind": "observation",
+          "anchor": "合成范例说明（教程构造）",
+          "finding": "可用独立源端路由和接收端输出逐项比对"
+        }
+      ]
+    },
+    "D04": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D05": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D06": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D07": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D08": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D09": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D10": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D11": {
+      "required": true,
+      "status": "pass",
+      "criterion": "本地现有权重、运行时和算力足够做先导",
+      "evidence": [
+        {
+          "kind": "observation",
+          "anchor": "合成范例说明（教程构造）",
+          "finding": "示例先导已完成两端读入同一权重"
+        }
+      ]
+    },
+    "D12": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D13": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    },
+    "D14": {
+      "required": false,
+      "status": "insufficient",
+      "criterion": "有当前主张对应的阶段证据",
+      "next_action": "进入方案评估后按该维度取得所需材料"
+    }
+  }
+}
