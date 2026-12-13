@@ -118,8 +118,21 @@ def review(record):
         decision = "repair"
     else:
         decision = "approve" if stage == "protocol" else "pre_screened"
-    return {"stage": stage, "decision": decision, "passed_count": required_count - len(blockers),
+    return {"stage": stage, "decision": decision,
+            "not_applicable": {k: conditions[k]["reason"] for k in CONDITIONS
+                               if conditions[k]["applicability"] == "not_applicable"},
+            "passed_count": required_count - len(blockers),
             "required_count": required_count, "blockers": blockers}
+
+
+def unique_object(pairs):
+    """Check each JSON object before duplicate fields can overwrite a decision."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
 
 
 def main():
@@ -127,7 +140,7 @@ def main():
     parser.add_argument("record", type=Path, help="UTF-8 JSON decision record")
     args = parser.parse_args()
     try:
-        result = review(json.loads(args.record.read_text(encoding="utf-8")))
+        result = review(json.loads(args.record.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object))
     except (ValueError, OSError) as error:
         print(f"Invalid record: {error}", file=sys.stderr)
         return 2

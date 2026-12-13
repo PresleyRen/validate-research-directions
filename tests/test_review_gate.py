@@ -168,6 +168,27 @@ class ReviewGateTests(unittest.TestCase):
         record["conditions"]["C03"].update(status="insufficient", repair=repair())
         self.assertEqual(review(record)["decision"], "repair")
 
+    def test_omitted_conditions_have_explicit_reasons(self):
+        record = example()
+        record["conditions"]["C03"] = {
+            "applicability": "undetermined", "reason": "Unknown use case",
+            "criterion": "Check context", "status": "insufficient", "repair": repair()}
+        verdict = review(record)
+        self.assertEqual(verdict["required_count"], 16)
+        self.assertEqual(set(verdict["not_applicable"]), {"C01", "C02", "C04", "C05"})
+        self.assertEqual(verdict["not_applicable"]["C01"], record["conditions"]["C01"]["reason"])
+
+    def test_cli_rejects_overwritten_verdict(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "review.json"
+            data = json.dumps(example()).replace('"status": "pass"', '"status":"fail","status":"pass"', 1)
+            path.write_text(data, encoding="utf-8-sig")
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/review_gate.py"), str(path)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("duplicate JSON key: status", result.stderr)
+            self.assertEqual(result.stdout, "")
+
     def test_cli_approve_blocked_invalid(self):
         blocked = example()
         blocked["dimensions"]["D02"].update(status="insufficient", evidence=[], repair=repair())
