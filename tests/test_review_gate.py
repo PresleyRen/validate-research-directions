@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -5,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.review_gate import DIMENSIONS, review
+from scripts.review_gate import DIMENSIONS, check_freeze, review
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -188,6 +189,55 @@ class ReviewGateTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("duplicate JSON key: status", result.stderr)
             self.assertEqual(result.stdout, "")
+
+    def test_freeze_binds_protocol_inputs_and_receipt(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            record = example()
+            record["protocol"]["anchor"] = "plan.md"
+            record["dimensions"]["D12"]["evidence"][-1]["anchor"] = "plan.md"
+            raw = b"fixed"
+            digest = hashlib.sha256(raw).hexdigest()
+            for name in ("plan.md", "input 1.csv"):
+                (root / name).write_bytes(raw)
+            manifest = root / "freeze.sha256"
+            manifest.write_text(f"{digest}  plan.md\n{digest} *input 1.csv\n")
+            expected = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            result = check_freeze(record, root, manifest.name, expected)
+            self.assertEqual(result["checked_files"], 2)
+            self.assertTrue(result["manifest_pinned"])
+            (root / "input 1.csv").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "Frozen hash mismatch"):
+                check_freeze(record, root, manifest.name)
+            manifest.write_text(f"{digest}  plan.md\n")
+            with self.assertRaisesRegex(ValueError, "manifest hash mismatch"):
+                check_freeze(record, root, manifest.name, expected)
+            for name in ["../plan.md", "/plan.md", "missing", "plan.md\n" + digest + "  ./plan.md"]:
+                manifest.write_text(f"{digest}  {name}\n")
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    check_freeze(record, root, manifest.name)
+            manifest.write_text(f"{digest}  input 1.csv\n")
+            with self.assertRaisesRegex(ValueError, "D12 protocol missing"):
+                check_freeze(record, root, manifest.name)
+
+    def test_freeze_rejects_unpaired_options_and_links(self):
+        script = ROOT / "scripts/review_gate.py"
+        sample = ROOT / "tests/screen-example.json"
+        for option in ["--root", "--freeze", "--freeze-sha256"]:
+            result = subprocess.run([sys.executable, str(script), str(sample), option, "example"],
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Use --root and --freeze together", result.stderr)
+            self.assertEqual(result.stdout, "")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with self.assertRaisesRegex(ValueError, "protocol record"):
+                check_freeze(example("screen"), root, "manifest")
+            (root / "plan").write_bytes(b"")
+            (root / "alias").symlink_to("plan")
+            (root / "manifest").write_text(hashlib.sha256(b"").hexdigest() + "  alias\n")
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                check_freeze(example(), root, "manifest")
 
     def test_cli_approve_blocked_invalid(self):
         blocked = example()

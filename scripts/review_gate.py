@@ -1,6 +1,8 @@
 """Validate an internal research proposal review and compute the disposition."""
 import argparse
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -135,12 +137,61 @@ def unique_object(pairs):
     return result
 
 
+def local_file(root, name):
+    path = Path(name)
+    require(path.parts and not path.is_absolute() and ".." not in path.parts,
+            f"Expected a project-relative file: {name}")
+    current = root
+    for part in path.parts:
+        current = current / part
+        require(not current.is_symlink(), f"Refusing symlink: {name}")
+    require(current.is_file(), f"Missing frozen file: {name}")
+    return current
+
+
+def check_freeze(record, root, manifest, expected_hash=None):
+    """Verify declared bytes, including the exact D12 protocol path."""
+    require(record["stage"] == "protocol", "Frozen files require a protocol record")
+    root = root.resolve(strict=True)
+    data = local_file(root, manifest).read_bytes()
+    fingerprint = hashlib.sha256(data).hexdigest()
+    if expected_hash is not None:
+        require(fingerprint == expected_hash.lower(), "Freeze manifest hash mismatch")
+    entries = {}
+    for line in data.decode("utf-8-sig").splitlines():
+        if not line.strip():
+            continue
+        match = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](.+)", line)
+        require(match, "Expected SHA-256, two spaces and a relative path")
+        digest, name = match.groups()
+        path = local_file(root, name)
+        require(path not in entries, f"Duplicate frozen file: {name}")
+        entries[path] = digest.lower()
+    anchor = local_file(root, record["protocol"]["anchor"])
+    require(anchor in entries, "D12 protocol missing from freeze manifest")
+    for path, expected in entries.items():
+        actual = hashlib.sha256()
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                actual.update(block)
+        require(actual.hexdigest() == expected, f"Frozen hash mismatch: {path.relative_to(root)}")
+    return {"checked_files": len(entries), "manifest_sha256": fingerprint,
+            "manifest_pinned": expected_hash is not None}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("record", type=Path, help="UTF-8 JSON decision record")
+    parser.add_argument("--root", type=Path, help="Root for all frozen paths")
+    parser.add_argument("--freeze", help="SHA-256 manifest relative to --root")
+    parser.add_argument("--freeze-sha256", help="Manifest SHA-256 from a separate receipt")
     args = parser.parse_args()
     try:
-        result = review(json.loads(args.record.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object))
+        record = json.loads(args.record.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
+        result = review(record)
+        if any(value is not None for value in (args.root, args.freeze, args.freeze_sha256)):
+            require(args.root and args.freeze, "Use --root and --freeze together")
+            result["freeze"] = check_freeze(record, args.root, args.freeze, args.freeze_sha256)
     except (ValueError, OSError) as error:
         print(f"Invalid record: {error}", file=sys.stderr)
         return 2
