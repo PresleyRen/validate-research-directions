@@ -29,3 +29,32 @@ python3 -m unittest discover -s tests
 ```
 
 本仓库发布通用规则和合成测试。具体项目证据保留在项目内。
+
+## 跨领域选题与期刊分级
+
+[discover-research-proposals](skills/discover-research-proposals/SKILL.md) 用于从多个候选中选择一个可验证的新问题，先检查反例和数据权限，再运行先导实验。原有根目录技能继续负责正式开题验收。两个技能可分别使用。
+
+- [分级与四关](skills/discover-research-proposals/references/tiers.md) 区分 10 项必过和 5 项可限定范围的判断。Q1 至 Q4 仅作投稿规划。
+- [迁移示例](skills/discover-research-proposals/references/transfer.md) 展示如何把同一决策约束迁移到其他领域。
+- [证据记录检查](skills/discover-research-proposals/scripts/gate.py) 用 Python 3.10+ 检查字段、证据路径和文件摘要。人工复核负责判断主张与证据是否匹配。
+
+已按上文克隆仓库时，可将子目录链接到本地技能目录。若目标已存在，先确认其来源，避免覆盖其他安装。
+
+```sh
+root="$HOME/.codex/skills"
+src="$root/validate-research-directions/skills/discover-research-proposals"
+dst="$root/discover-research-proposals"
+if [ -f "$src/SKILL.md" ] && [ ! -e "$dst" ] && [ ! -L "$dst" ]; then
+  ln -s "$src" "$dst"
+fi
+```
+
+> 使用 $discover-research-proposals 在指定领域挑选一个可验证的新题，运行先导，逐项报告硬性缺口、限定范围、目标刊和投稿前还需补的证据。
+
+记录文件使用本技能自己的格式。将示例路径替换为项目工作目录。
+
+```sh
+python3 "$HOME/.codex/skills/discover-research-proposals/scripts/gate.py" init /path/to/project/decision.json
+# 根据分级表填写记录，并放入相对路径指向的证据文件
+python3 "$HOME/.codex/skills/discover-research-proposals/scripts/gate.py" check /path/to/project/decision.json
+```
