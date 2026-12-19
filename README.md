@@ -2,6 +2,20 @@
 
 在投入正式研究前，预审 15 个核心必过维度及实际触发的条件项，验收候选方向和方案。每个未过项先评估是否可以且值得修复，再补证、收窄或转向。只有计划时，继续完成可行核查。
 
+## D15-R2 复审
+
+两个入口共用 [十五项与条件项](references/rubric.md)、[分级表](references/tiers.md)、[复审约定](references/review.md) 和同版检查器。代码只检查记录和证据引用，科学裁定需要回查原文及原始结果。旧记录保留，按变更后的命题重新开表。开题和实验分开，不按总分推算期刊等级。
+
+```sh
+python3 scripts/gate.py init /path/to/case/decision.json
+# 完成证据核查、逐项判断和独立复核后执行
+python3 scripts/gate.py audit /path/to/case/decision.json
+# 两份实际记录属于同一主张、阶段、版本时使用
+python3 scripts/gate.py compare /path/to/first/decision.json /path/to/second/decision.json
+```
+
+根目录原有的 review_gate.py 仍负责预审、正式开题方案与冻结清单，使用其原记录格式。新版 gate.py 的审查记录单独保存。check 仅用于旧结构检查。要求正式开题时两类检查均须符合各自条件。运行单元测试可核对两套复审文件内容一致。
+
 ## 安装并调用
 
 ```sh
@@ -56,5 +70,5 @@ fi
 ```sh
 python3 "$HOME/.codex/skills/discover-research-proposals/scripts/gate.py" init /path/to/project/decision.json
 # 根据分级表填写记录，并放入相对路径指向的证据文件
-python3 "$HOME/.codex/skills/discover-research-proposals/scripts/gate.py" check /path/to/project/decision.json
+python3 "$HOME/.codex/skills/discover-research-proposals/scripts/gate.py" audit /path/to/project/decision.json
 ```

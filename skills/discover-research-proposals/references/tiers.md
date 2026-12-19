@@ -11,3 +11,5 @@
 ## 脚本字段
 
 每行 status 填 pass、bounded、partial、unknown、fail 或 na（仅条件项）。reason 要写出事实与推断；evidence 为相对 decision.json 目录的本地证据文件列表，网页先记录原始链接和支持段落。bounded 额外填 boundary。适用条件填 pass 和证据，不适用填 na 和原因。填写 question、scope、pilot、falsifier、negative、journal 等摘要。不将生成的记录本身用作证据。执行 check 后另做人读复核，包括原始来源、逻辑、范围和结论是否对应。
+
+重新开题、双端复审和实验审核按 review.md 的 D15-R2 约定使用 audit。check 保留给历史结构检查。

@@ -55,3 +55,5 @@
 可补时，从最便宜且最可能改变决定的项开始。若只有收窄才成立，明确收窄后的新推断和实际价值，再用全部核心与适用条件项验收。已知否决、无法取得关键材料、资源不可达或修完仅剩重复结果时，结束该候选并预审备选。若证据区间全部落到预定达标区之外，原主张在相应范围内未达标。区间部分重合且仍有可行判别手段时，标证据不足。
 
 适用研究阶段参考 [Center for Open Science Registered Reports](https://www.cos.io/initiatives/registered-reports) 的前置审查原则。本表用于内部决策。
+
+原始来源为用户的 PresleyRen/validate-research-directions，references/rubric.md，2026-12-16 KST 核对，Git blob a6638f206caffb2fff468111ad590e3bb10e6347。本地副本供离线核对。遇到新指示，明列差异。
