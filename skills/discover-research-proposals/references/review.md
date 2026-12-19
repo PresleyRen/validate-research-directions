@@ -1,4 +1,4 @@
-# D15-R2　两端复审约定
+# D15-R2.1　两端复审约定
 
 保留 D01–D15 和 C01–C05 的定义。用于新评审、重新开题、审查分歧和实验放行。依据 rubric.md 逐项评，依据 tiers.md 单独评估目标档。把终点评分、分数解释、论文写作授权分别记录。回执只证明接收。
 
@@ -14,7 +14,7 @@
 
 ## 双端共用命令
 
-在本技能目录使用 Python 3.10+，所有证据路径相对记录目录。若原系统另有正式开题表，也保留该表与检查。正式表中仅将范围内已证成的限定项在收窄命题下记 pass，附原边界。partial 和未知始终阻断。两表冲突须先解决。
+先执行 `python3 scripts/gate.py version` 读取本次入口的版本、别名和指纹。档位记录见 tiers.md。旧记录不得直接换指纹，需重查全部对应证据。在本技能目录使用 Python 3.10+，所有证据路径相对记录目录。若原系统另有正式开题表，也保留该表与检查。正式表中仅将范围内已证成的限定项在收窄命题下记 pass，附原边界。partial 和未知始终阻断。两表冲突须先解决。
 
 - `python3 scripts/gate.py init CASE/decision.json` 生成空表，已有文件不会覆盖。stage 为 proposal 或 experiment。核对规则指纹、项目、命题版本、范围、协议及冻结输入。protocol 的 snapshot 是输入清单标识，记录真实锁定时机。review.evidence 单列与主证据内容不同的复核记录，不重复引用主表文件。unknown / partial / fail 均需解释，适用 C 用 pass，未触发 C 用 na 并写理由。
 - 每条计分项填 criterion、reason、evidence、kind。kind 从 observation、proof、analysis、replication、artifact、primary_source、expert_review 选取，只有计划填 plan。bounded 额外填 boundary 和 retained。challenge 的 route 选 empirical、theory、negative、measurement。逐项写最强近邻、简单对照、公平性、差异、反证、判据依据及证据定位。D02 要成立，increment 只可填 supported，已被完整替代填 redundant，待确认填 unresolved。实验的结果性质 result_type 选 independent、finite、proof 或 exploratory。探索可支持开题，单独不足以确认整体优势。review.state 填 pending、conflict 或 resolved。不得替复核者签署。

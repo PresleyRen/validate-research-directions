@@ -16,6 +16,16 @@ CHALLENGE = "nearest simple_baseline strongest_baseline fairness delta counterex
 RULES = ["references/rubric.md", "references/tiers.md", "references/review.md", "scripts/gate.py"]
 
 
+TIERS = {"QE": "Q1", "Q1": "Q1", "QR": "Q2", "Q2": "Q2", "Q3": "Q3", "Q4": "Q4", "UNRATED": "unrated"}
+
+
+def tiers(d):
+    t = d.get("tier")
+    if not isinstance(t, dict):
+        return {"target": None, "assessed": None}
+    return {**t, **{key: TIERS.get(str(t.get(key)).strip().upper()) for key in ("target", "assessed")}}
+
+
 def fingerprint():
     h = sha256()
     for name in RULES:
@@ -25,8 +35,9 @@ def fingerprint():
 
 
 def template():
-    return dict(**dict.fromkeys(BASE, ""), schema="D15-R2", rules_sha256=fingerprint(),
+    return dict(**dict.fromkeys(BASE, ""), schema="D15-R2.1", rules_sha256=fingerprint(),
                 project="", claim_version="", stage="proposal",
+                tier=dict(target="unrated", assessed="unrated", basis="", next_check="", evidence=[]),
                 protocol=dict.fromkeys(PROTOCOL, ""),
                 challenge=dict(**dict.fromkeys(CHALLENGE, ""), route="", increment="unresolved",
                                result_type="exploratory"),
@@ -115,7 +126,7 @@ def audit(path, strict=True):
         inspect_refs(k, a.get("evidence"))
     if strict:
         required("identity", d, ["project", "claim_version"])
-        if d.get("schema") != "D15-R2" or d.get("rules_sha256") != fingerprint():
+        if d.get("schema") != "D15-R2.1" or d.get("rules_sha256") != fingerprint():
             flag("identity", "different rules or schema, re-review required")
         if d.get("stage") not in ("experiment", "proposal"):
             flag("identity", "invalid stage")
@@ -145,10 +156,20 @@ def audit(path, strict=True):
             review_files[ref] = files.pop(ref)
         if not set(review_files.values()).difference(files.values()):
             flag("review", "supply a distinct second-review artifact")
+        t = tiers(d)
+        if not t.get("target") or not t.get("assessed"):
+            flag("tier", "expected QE/Q1, QR/Q2, Q3, Q4 or unrated")
+        elif t["assessed"] != "unrated":
+            if errors:
+                flag("tier", "a blocked record cannot claim a tier")
+            required("tier", t, ["basis", "next_check"])
+            inspect_refs("tier", t.get("evidence"))
     bounded = [k for k in D if k not in errors and statuses[k] == "bounded"]
     return dict(mode="audit" if strict else "legacy_check", blocked=list(errors), details=errors,
                 bounded=bounded, recorded_status=statuses, sha256=files, review_sha256=review_files,
                 rules_sha256=fingerprint() if strict else None,
+                target=tiers(d)["target"] if strict else None,
+                recorded_tier=tiers(d)["assessed"] if strict and not errors else "unrated",
                 meaning="Record checks only. No scientific, journal or writing approval.")
 
 
@@ -157,6 +178,8 @@ def compare(a, b):
     x, y = audit(a), audit(b)
     keys = ["rules_sha256", "project", "claim_version", "stage", "protocol", "challenge", *BASE]
     changes = [k for k in keys if left.get(k) != right.get(k)]
+    if tiers(left) != tiers(right):
+        changes.append("tier")
     for k in D+C:
         if left["gates"][k] != right["gates"][k]:
             changes.append(k)
@@ -170,10 +193,15 @@ def compare(a, b):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=["init", "check", "audit", "compare"])
-    p.add_argument("file", type=Path)
+    p.add_argument("command", choices=["version", "init", "check", "audit", "compare"])
+    p.add_argument("file", type=Path, nargs="?")
     p.add_argument("other", type=Path, nargs="?")
     args = p.parse_args()
+    if args.command == "version" and not args.file:
+        print(json.dumps(dict(schema="D15-R2.1", rules_sha256=fingerprint(), tiers=TIERS)))
+        return 0
+    if args.command == "version" or not args.file:
+        p.error("version takes no arguments, other commands require a record")
     if (args.command == "compare") != bool(args.other):
         p.error("Only compare takes two inputs")
     if args.command == "init":

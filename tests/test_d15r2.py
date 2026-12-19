@@ -1,4 +1,4 @@
-"""D15-R2 regression fixtures use synthetic evidence only."""
+"""D15-R2.1 regression fixtures use synthetic evidence only."""
 import unittest
 from scripts import gate as g
 from tempfile import TemporaryDirectory
@@ -54,6 +54,26 @@ def run_checks():
         save(b,e);expect('missing proof','stage' in g.audit(b)['blocked'])
         e['stage']='proposal';e['challenge'].update(result_type='exploratory',route='measurement')
         save(b,e);expect('pilot at proposal',not g.audit(b)['blocked'])
+        for alias,canonical in [('QE','Q1'),('QR','Q2'),('q3','Q3'),('Q4','Q4')]:
+            e=copy.deepcopy(d)
+            e['tier'].update(target=alias,assessed=alias,basis='reviewed',next_check='boundary',evidence=['input.txt'])
+            save(a,e)
+            e['tier'].update(target=canonical,assessed=canonical)
+            save(b,e)
+            expect('normalized '+alias,not g.compare(a,b)['blocked'] and g.audit(a)['recorded_tier']==canonical)
+        e['gates']['D02']['status']='partial'
+        save(b,e)
+        expect('no tier on incomplete evidence','tier' in g.audit(b)['blocked'] and g.audit(b)['recorded_tier']=='unrated')
+        e=copy.deepcopy(d)
+        e['tier'].update(target='QE',assessed='QR')
+        save(b,e)
+        expect('grade requires evidence','tier' in g.audit(b)['blocked'])
+        e['tier'].update(assessed='unrated')
+        save(b,e)
+        expect('target only',g.audit(b)['target']=='Q1' and g.audit(b)['recorded_tier']=='unrated')
+        e['tier'].update(assessed='Q5')
+        save(b,e)
+        expect('no fifth tier','tier' in g.audit(b)['blocked'])
         b.write_text('{"gates": {}, "gates": {}}')
         try: g.read(b)
         except ValueError as exc: expect('reject duplicate keys','duplicate key' in str(exc))
